@@ -1434,6 +1434,8 @@ body{font-size:12px;background:var(--bg);color:var(--tx);min-height:100vh}
 <div class="foot">Dynatec V2.777 · SGE &nbsp;|&nbsp; Copyright © 2026. SMB Solution. Todos os direitos reservados.</div>
 </div><!-- /app -->
 
+<div id="toast"></div>
+<div class="mov" id="m-entrega"><div class="mbox" style="width:360px"><button class="mclose" onclick="closeM('m-entrega')">×</button><div class="mtitle">📅 Data de Entrega</div><div style="margin-bottom:12px;font-size:11px;color:var(--mt)">Pedido criado em: <strong id="m-entrega-criacao" style="color:var(--tx)">—</strong></div><div class="mgrid"><label>Nova data de entrega</label><div style="position:relative"><input type="text" id="m-entrega-data" placeholder="dd/mm/aaaa" readonly style="cursor:pointer;width:100%;padding:6px 9px;border:1.5px solid var(--bd);border-radius:7px;font-size:12px;color:var(--tx);background:var(--ibg);outline:none"/><div id="cal-pop-m-entrega-data" class="cal-popup"></div></div><label>Prazo</label><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="bcanc" style="font-size:10px;padding:4px 10px" onclick="setEntregaDias(5)">5 dias úteis</button><button class="bcanc" style="font-size:10px;padding:4px 10px" onclick="setEntregaDias(7)">7 dias úteis</button><button class="bcanc" style="font-size:10px;padding:4px 10px" onclick="setEntregaDias(10)">10 dias úteis</button><button class="bcanc" style="font-size:10px;padding:4px 10px" onclick="setEntregaDias(15)">15 dias úteis</button><button class="bcanc" style="font-size:10px;padding:4px 10px" onclick="setEntregaDias(30)">30 dias</button></div></div><div class="mfoot"><button class="mbp" onclick="confirmarEntrega()">✅ Confirmar</button><button class="mbs" onclick="closeM('m-entrega')">Cancelar</button></div></div></div>
 <input type="file" id="fi" accept="image/*" style="display:none" onchange="handleImg(event)"/>
 
 <script>
@@ -1484,7 +1486,7 @@ function tickClock(){
   el.textContent=dias[now.getDay()]+' '+dd+'/'+mm+'/'+yyyy+'  '+hh+':'+mi+':'+ss;
 }
 window.addEventListener('DOMContentLoaded',function(){
-  _initTheme();
+  initTheme();
   tickClock();
   if(_clockInterval)clearInterval(_clockInterval);
   _clockInterval=setInterval(tickClock,1000);
@@ -1647,7 +1649,7 @@ function saveMemoEdit(){
 
   salvarDB();
 }
-function escH(t){return(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function escH(t){return(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');}
 
 // ===== PEDIDOS LATERAL =====
 function renderPedSide(){
@@ -2742,7 +2744,7 @@ function insertDiameter(){
   var el=document.getElementById('p-desc');
   if(!el)return;
   var pos=el.selectionStart!==undefined?el.selectionStart:el.value.length;
-  el.value=el.value.substring(0,pos)+'O'+el.value.substring(pos);
+  el.value=el.value.substring(0,pos)+'Ø'+el.value.substring(pos);
   el.setSelectionRange(pos+1,pos+1);
   el.focus();
 }
@@ -3276,7 +3278,7 @@ function renderImpressao(num, tipo){
   var data    = ped ? (ped.data||'—') : '—';
   var hora    = ped ? (ped.hora||'—') : '—';
   var total   = ped ? (ped.total||ped.tot||0) : 0;
-  var itens   = pI; // itens atuais do pedido em tela
+  var itens   = (ped && ped.itensData) ? ped.itensData : pI;
 
   // Endereço cliente
   var endCli  = '';
@@ -3880,34 +3882,6 @@ function buscarCnpj(){
         });
     },
 
-    // ── 3. BrasilAPI via proxy CORS alternativo ──
-    function(){
-      return fetch('https://cors.sh/https://brasilapi.com.br/api/cnpj/v1/'+cnpj, {
-          headers:{'x-cors-api-key':'temp_'+(Math.random().toString(36).slice(2))}
-        })
-        .then(function(r){ if(!r.ok) throw new Error('status '+r.status); return r.json(); })
-        .then(function(d){ _preencherCnpj(d,'BrasilAPI (proxy)'); });
-    },
-
-    // ── 4. allorigins proxy (envolve qualquer URL) ──
-    function(){
-      var url = encodeURIComponent('https://brasilapi.com.br/api/cnpj/v1/'+cnpj);
-      return fetch('https://api.allorigins.win/get?url='+url)
-        .then(function(r){ return r.json(); })
-        .then(function(o){
-          var d = JSON.parse(o.contents);
-          if(d && d.razao_social) _preencherCnpj(d,'BrasilAPI (allorigins)');
-          else throw new Error('vazio');
-        });
-    },
-
-    // ── 5. thingproxy ──
-    function(){
-      return fetch('https://thingproxy.freeboard.io/fetch/https://brasilapi.com.br/api/cnpj/v1/'+cnpj)
-        .then(function(r){ if(!r.ok) throw new Error('status '+r.status); return r.json(); })
-        .then(function(d){ _preencherCnpj(d,'BrasilAPI (thingproxy)'); });
-    }
-
   ];
 
   // Executar em sequência, parando na primeira que funcionar
@@ -4011,22 +3985,6 @@ function _buscarCep(cepId, pre){
           if(msg) msg.innerHTML='<div class="imsg">✅ Endereço encontrado via AwesomeAPI!</div>';
         });
     },
-
-    // ── 5. ViaCEP via allorigins (proxy CORS) ──
-    function(){
-      var url = encodeURIComponent('https://viacep.com.br/ws/'+cep+'/json/');
-      return fetch('https://api.allorigins.win/get?url='+url)
-        .then(function(r){ return r.json(); })
-        .then(function(o){
-          var d = JSON.parse(o.contents);
-          if(!d || d.erro) throw new Error('not_found');
-          _preencherEndereco(pre, d.logradouro||'', d.bairro||'', d.localidade||'', d.uf||'', d.ibge||'', cep);
-          if(msg) msg.innerHTML='<div class="imsg">✅ Endereço encontrado!</div>';
-        });
-    }
-
-  ];
-
   function tentar(idx){
     if(idx >= tentativas.length){
       _cepFallbackDemo(cep, pre, msg);
@@ -4199,69 +4157,6 @@ function toggleThemeMenu(){
   });
 }
 
-function toggleDarkMode(){
-  var body=document.body;
-  var circle=document.getElementById('toggleCircle');
-  var btn=document.getElementById('btnToggle');
-  var isDark=body.classList.contains('mode-dark');
-  if(isDark){
-    body.classList.replace('mode-dark','mode-light');
-    if(btn){btn.style.background='#ccc';}
-    if(circle){circle.style.left='3px';}
-    localStorage.setItem('dynatec_mode','light');
-  }else{
-    body.classList.replace('mode-light','mode-dark');
-    if(btn){btn.style.background='var(--acc)';}
-    if(circle){circle.style.left='19px';}
-    localStorage.setItem('dynatec_mode','dark');
-  }
-}
-
-function setAccent(color){
-  document.body.setAttribute('data-accent',color);
-  localStorage.setItem('dynatec_accent',color);
-  // Atualizar cor do botão toggle se estiver no modo dark
-  if(document.body.classList.contains('mode-dark')){
-    var btn=document.getElementById('btnToggle');
-    if(btn) btn.style.background='var(--acc)';
-  }
-  // Fechar menu
-  var m=document.getElementById('themeMenu');
-  if(m) m.classList.remove('op');
-}
-
-function _initTheme(){
-  var savedMode=localStorage.getItem('dynatec_mode')||'light';
-  var savedAccent=localStorage.getItem('dynatec_accent')||'blue';
-  document.body.classList.add('mode-'+savedMode);
-  document.body.setAttribute('data-accent',savedAccent);
-  var circle=document.getElementById('toggleCircle');
-  var btn=document.getElementById('btnToggle');
-  if(savedMode==='dark'&&btn&&circle){
-    btn.style.background='var(--acc)';
-    circle.style.left='19px';
-  } else if(btn&&circle){
-    btn.style.background='#ccc';
-    circle.style.left='3px';
-  }
-}
-
-
-// ── Alias público para busca de CEP (compatível com CodePen) ──
-function consultaCEP(val){
-  // Normalizar: se vier o valor direto do campo, buscar pelo campo c-cep
-  var cep=(val||'').replace(/\D/g,'');
-  if(cep.length!==8) return;
-  _buscarCep('c-cep','c');
-}
-
-
-// ════════════════════════════════════════════════════════
-// SISTEMA DE TEMAS — CodePen Dynatec integrado
-// ════════════════════════════════════════════════════════
-function toggleThemeMenu(){
-  document.getElementById('themeMenu').classList.toggle('op');
-}
 
 function toggleDarkMode(){
   var body = document.body;
@@ -4305,59 +4200,8 @@ function initTheme(){
   });
 }
 
+<div class="moverlay" id="m-atraso"><div class="mbox xw" style="width:660px"><button class="mclose" onclick="closeM('m-atraso')">×</button><div class="mtitle" style="display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:#ef4444;fill:none;stroke-width:2.5;stroke-linecap:round;flex-shrink:0"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>Pedidos em Atraso<span id="m-atraso-count" style="font-size:10px;background:#fecaca;color:#991b1b;padding:2px 8px;border-radius:20px;font-weight:700"></span></div><p style="font-size:11px;color:var(--mt);margin-bottom:12px">Pedidos com status <strong>Pendente</strong> cuja data de entrega já passou.</p><div id="m-atraso-body" style="max-height:380px;overflow-y:auto"><table class="tbl"><thead><tr><th>Nº</th><th>Criado em</th><th>Cliente</th><th>Resp.</th><th>Entrega Prev.</th><th>Dias em Atraso</th><th>Total</th><th>Ação</th></tr></thead><tbody id="tbody-atraso"></tbody></table></div>
 </script>
-
-<div id="toast"></div>
-<div class="mov" id="m-entrega">
-  <div class="mbox" style="width:360px">
-    <button class="mclose" onclick="closeM('m-entrega')">×</button>
-    <div class="mtitle">📅 Data de Entrega</div>
-    <div style="margin-bottom:12px;font-size:11px;color:var(--mt)">
-      Pedido criado em: <strong id="m-entrega-criacao" style="color:var(--tx)">—</strong>
-    </div>
-    <div class="mgrid">
-      <label>Nova data de entrega</label>
-      <div style="position:relative">
-        <input type="text" id="m-entrega-data" placeholder="dd/mm/aaaa" readonly style="cursor:pointer;width:100%;padding:6px 9px;border:1.5px solid var(--bd);border-radius:7px;font-size:12px;color:var(--tx);background:var(--ibg);outline:none"/>
-        <div id="cal-pop-m-entrega-data" class="cal-popup"></div>
-      </div>
-      <label>Prazo</label>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="bcanc" style="font-size:10px;padding:4px 10px" onclick="setEntregaDias(5)">5 dias úteis</button>
-        <button class="bcanc" style="font-size:10px;padding:4px 10px" onclick="setEntregaDias(7)">7 dias úteis</button>
-        <button class="bcanc" style="font-size:10px;padding:4px 10px" onclick="setEntregaDias(10)">10 dias úteis</button>
-        <button class="bcanc" style="font-size:10px;padding:4px 10px" onclick="setEntregaDias(15)">15 dias úteis</button>
-        <button class="bcanc" style="font-size:10px;padding:4px 10px" onclick="setEntregaDias(30)">30 dias</button>
-      </div>
-    </div>
-    <div class="mfoot">
-      <button class="mbp" onclick="confirmarEntrega()">✅ Confirmar</button>
-      <button class="mbs" onclick="closeM('m-entrega')">Cancelar</button>
-    </div>
-  </div>
-</div>
-
-<div class="moverlay" id="m-atraso">
-  <div class="mbox xw" style="width:660px">
-    <button class="mclose" onclick="closeM('m-atraso')">×</button>
-    <div class="mtitle" style="display:flex;align-items:center;gap:8px">
-      <svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:#ef4444;fill:none;stroke-width:2.5;stroke-linecap:round;flex-shrink:0">
-        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-        <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-      </svg>
-      Pedidos em Atraso
-      <span id="m-atraso-count" style="font-size:10px;background:#fecaca;color:#991b1b;padding:2px 8px;border-radius:20px;font-weight:700"></span>
-    </div>
-    <p style="font-size:11px;color:var(--mt);margin-bottom:12px">Pedidos com status <strong>Pendente</strong> cuja data de entrega já passou.</p>
-    <div id="m-atraso-body" style="max-height:380px;overflow-y:auto">
-      <table class="tbl">
-        <thead><tr>
-          <th>Nº</th><th>Criado em</th><th>Cliente</th><th>Resp.</th>
-          <th>Entrega Prev.</th><th>Dias em Atraso</th><th>Total</th><th>Ação</th>
-        </tr></thead>
-        <tbody id="tbody-atraso"></tbody>
-      </table>
-    </div>
     <div class="mfooter">
       <button class="mbs" onclick="closeM('m-atraso')">Fechar</button>
     </div>
