@@ -1647,7 +1647,14 @@ function saveMemoEdit(){
 
   salvarDB();
 }
-function escH(t){return(t||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function escH(t){
+  return (t || '').toString()
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
 
 // ===== PEDIDOS LATERAL =====
 function renderPedSide(){
@@ -1661,9 +1668,9 @@ function renderPedSide(){
     var numCls=p.tipo==='orc'?' or':'';
     html+='<div class="pcard'+cls+'" data-num="'+p.num+'" onclick="carregaPed('+p.num+');showPg(&quot;pedido&quot;)">';
     html+='<div class="pcnum'+numCls+'">#'+p.num+'</div>';
-    html+='<div class="pcrow">Data: <strong>'+p.data.substring(0,5)+' '+p.hora+'</strong></div>';
-    html+='<div class="pcrow">Resp.: <strong>'+p.resp+'</strong></div>';
-    html+='<div class="pcrow">Cliente: <strong>'+p.cli+'</strong></div>';
+    html+='<div class="pcrow">Data: <strong>'+escH(p.data).substring(0,5)+' '+escH(p.hora)+'</strong></div>';
+    html+='<div class="pcrow">Resp.: <strong>'+escH(p.resp)+'</strong></div>';
+    html+='<div class="pcrow">Cliente: <strong>'+escH(p.cli)+'</strong></div>';
     html+='<div class="pctot">R$ '+p.total.toFixed(2).replace('.',',')+'</div>';
     html+='</div>';
   }
@@ -1837,8 +1844,8 @@ function salvarCliente(){
     DB.cli.push(obj);
     logH('Cadastro','Novo cliente: '+nome+' (Cód: '+cod+')');
     showToast('✅ Cliente '+nome+' salvo! Código: '+cod,'ok',3000);
-  salvarDB();renderKPIs();
   }
+  salvarDB();renderKPIs();
   document.getElementById('kpi-cli').textContent=DB.cli.length;
   editCliId=null;ativExtras=[];refLists();novoCadastro();
 }
@@ -1883,16 +1890,22 @@ function editarClientePorId(cod){
 // ===== PRODUTO =====
 function salvarProduto(){
   var desc=gv('p-desc').trim();if(!desc){alert('Preencha a Descricao.');return;}
-  var rawCod=DB.np++;
   var codEdit=gv('p-cod-edit').trim();
-  var cod=codEdit?codEdit:String(rawCod).padStart(2,'0');
-  DB.prod.push({
+  var cod=codEdit?codEdit:String(DB.np++).padStart(2,'0');
+  var obj={
     cod:cod,desc:desc,ncm:gv('p-ncm'),cfop:gv('p-cfop'),un:gv('p-un')||'PC',
     estq:gv('p-estq')||'0',vista:gv('p-vista')||'R$ 0,00',
     prazo:gv('p-prazo')||'R$ 0,00',custo:gv('p-custo')||'R$ 0,00',
     marca:gv('p-marca'),codCli:gv('p-cod-cli'),grupo:gv('p-grupo')
-  });
-  logH('Cadastro','Produto: '+desc+' ('+cod+')');
+  };
+  var idx=DB.prod.findIndex(function(p){return p.cod===cod;});
+  if(idx>-1){
+    DB.prod[idx]=obj;
+    logH('Edição','Produto '+cod+' atualizado');
+  }else{
+    DB.prod.push(obj);
+    logH('Cadastro','Produto: '+desc+' ('+cod+')');
+  }
   refLists();
   // Feedback visual: preencher campos com o código criado
   document.getElementById('prod-form-title').textContent='Produto '+cod+' — '+desc.substring(0,30);
@@ -1919,15 +1932,15 @@ function refLists(){
   var cc=document.getElementById('cli-count');if(cc)cc.textContent='('+DB.cli.length+')';
   var bc=document.getElementById('body-clientes');
   if(bc)bc.innerHTML=DB.cli.length?DB.cli.map(function(c_){
-    var hierBadge=c_.tipoHier?'<span class="badge" style="background:var(--acc-light);color:var(--acc);margin-left:4px;font-size:9px">'+c_.tipoHier+'</span>':'';
+    var hierBadge=c_.tipoHier?'<span class="badge" style="background:var(--acc-light);color:var(--acc);margin-left:4px;font-size:9px">'+escH(c_.tipoHier)+'</span>':'';
     return'<tr>'
-      +'<td><strong style="color:var(--acc)">'+c_.cod+'</strong></td>'
-      +'<td>'+c_.nome+hierBadge+'</td>'
-      +'<td>'+c_.cnpj+'</td>'
-      +'<td>'+c_.cidade+'/'+c_.estado+'</td>'
-      +'<td><span class="badge" style="background:var(--gnbg);color:var(--gn);font-size:9px">'+(c_.regime||'—')+'</span></td>'
-      +'<td>'+c_.tel1+'</td>'
-      +'<td>'+c_.limite+'</td>'
+      +'<td><strong style="color:var(--acc)">'+escH(c_.cod)+'</strong></td>'
+      +'<td>'+escH(c_.nome)+hierBadge+'</td>'
+      +'<td>'+escH(c_.cnpj)+'</td>'
+      +'<td>'+escH(c_.cidade)+'/'+escH(c_.estado)+'</td>'
+      +'<td><span class="badge" style="background:var(--gnbg);color:var(--gn);font-size:9px">'+escH(c_.regime||'—')+'</span></td>'
+      +'<td>'+escH(c_.tel1)+'</td>'
+      +'<td>'+escH(c_.limite)+'</td>'
       +'<td style="white-space:nowrap">'
       +'<button class="bedit" onclick="editarClienteByCod('+c_.cod+')">Editar</button> '
       +'<button class="bdel" onclick="delCli('+c_.cod+')">x</button>'
@@ -1938,14 +1951,14 @@ function refLists(){
   var bp=document.getElementById('body-produtos');
   if(bp)bp.innerHTML=DB.prod.length?DB.prod.map(function(p){
     return'<tr>'
-      +'<td><strong style="color:var(--acc)">'+p.cod+'</strong></td>'
-      +'<td><span title="'+p.desc+'">'+p.desc.substring(0,35)+(p.desc.length>35?'...':'')+'</span></td>'
-      +'<td>'+p.ncm+'</td>'
-      +'<td>'+p.un+'</td>'
-      +'<td>'+p.estq+'</td>'
-      +'<td>'+p.vista+'</td>'
-      +'<td>'+p.prazo+'</td>'
-      +'<td>'+p.custo+'</td>'
+      +'<td><strong style="color:var(--acc)">'+escH(p.cod)+'</strong></td>'
+      +'<td><span title="'+escH(p.desc)+'">'+escH(p.desc).substring(0,35)+(p.desc.length>35?'...':'')+'</span></td>'
+      +'<td>'+escH(p.ncm)+'</td>'
+      +'<td>'+escH(p.un)+'</td>'
+      +'<td>'+escH(p.estq)+'</td>'
+      +'<td>'+escH(p.vista)+'</td>'
+      +'<td>'+escH(p.prazo)+'</td>'
+      +'<td>'+escH(p.custo)+'</td>'
       +'<td style="white-space:nowrap">'
       +'<button class="bedit" onclick="editProd('+JSON.stringify(p.cod)+')">Editar</button> '
       +'<button class="bdel" onclick="delProd('+JSON.stringify(p.cod)+')">x</button>'
@@ -2057,10 +2070,10 @@ function renderI(){
     html+='<tr>'
       +'<td style="text-align:center;font-weight:700;color:var(--acc)">'+(i+1)+'</td>'
       +'<td><div style="display:flex;gap:3px">'+s0+s1+'</div></td>'
-      +'<td><strong>'+item.prod.cod+' — '+item.prod.desc+'</strong>'
-        +(item.cfop?'<div style="font-size:10px;color:var(--mt)">CFOP: '+item.cfop+'</div>':'')
+      +'<td><strong>'+escH(item.prod.cod)+' — '+escH(item.prod.desc)+'</strong>'
+        +(item.cfop?'<div style="font-size:10px;color:var(--mt)">CFOP: '+escH(item.cfop)+'</div>':'')
         +'</td>'
-      +'<td style="font-size:10px">'+(item.prod.ncm||'—')+'</td>'
+      +'<td style="font-size:10px">'+escH(item.prod.ncm||'—')+'</td>'
       +'<td style="text-align:center">'+item.qtd+'</td>'
       +'<td style="font-size:10px">'+(item.prod.un||'PC')+'</td>'
       +'<td style="font-weight:600">R$ '+item.vu.toFixed(2).replace('.',',')+'</td>'
@@ -2211,15 +2224,32 @@ function novoPedido(){
 
 // ===== NAVEGAR PEDIDOS =====
 function navPed(dir){
-  var all=lastPeds.concat(DB.ped);if(!all.length){alert('Nenhum pedido.');return;}
+  var all=lastPeds.concat(DB.ped);
+  if(!all.length){alert('Nenhum pedido.');return;}
+  // Remove duplicates based on num
+  var seen = {};
+  all = all.filter(function(p){
+    if(seen[p.num]) return false;
+    seen[p.num] = true;
+    return true;
+  });
+  // Sort by num
+  all.sort(function(a,b){ return a.num - b.num; });
+
   var cur=parseInt(document.getElementById('pnl').textContent)||0;
   var idx=all.findIndex(function(p){return p.num===cur;});
   var p;
-  if(dir==='F')p=all[0];
-  else if(dir==='L')p=all[all.length-1];
-  else if(dir==='P')p=all[Math.max(0,idx-1)];
-  else p=all[Math.min(all.length-1,idx+1)];
-  if(p)carregaPed(p.num);
+  if(dir==='F') p = all[0];
+  else if(dir==='L') p = all[all.length-1];
+  else if(dir==='P'){
+    if(idx === -1) p = all[all.length-1];
+    else p = all[Math.max(0, idx-1)];
+  }
+  else if(dir==='N'){
+    if(idx === -1) p = all[0];
+    else p = all[Math.min(all.length-1, idx+1)];
+  }
+  if(p) carregaPed(p.num);
 }
 function carregaPed(num){
   var all=lastPeds.concat(DB.ped);
@@ -2229,6 +2259,12 @@ function carregaPed(num){
   document.getElementById('ptl').textContent='R$ '+((p.total||p.tot||0).toFixed(2).replace('.',','));
   document.getElementById('ped-total').textContent='R$ '+((p.total||p.tot||0).toFixed(2).replace('.',','));
   var nfePed=document.getElementById('nfe-ped');if(nfePed)nfePed.textContent=p.num;
+  // Restaurar itens do pedido
+  pI = (p.itensData || []).map(function(it, idx){
+    var prodObj = DB.prod.find(function(pr){return pr.cod === it.cod;}) || {cod:it.cod, desc:it.desc, ncm:it.ncm, un:it.un};
+    return {n:idx+1, prod:prodObj, qtd:it.qtd, vu:it.vu, tot:it.tot, imgs:[null,null], cfop:it.cfop||''};
+  });
+  renderI();
   // Restaurar datas na pibar
   var presp=document.getElementById('presp');
   if(presp)presp.textContent=p.resp||'—';
@@ -2253,8 +2289,36 @@ function transformarOrc(){
   logH('→Orçamento','Pedido '+n);alert('Pedido '+n+' transformado em orçamento!');
 }
 function atualizarPed(){
-  var n=document.getElementById('pnl').textContent;if(n==='—'){alert('Nenhum pedido selecionado.');return;}
-  logH('Atualização','Pedido '+n);alert('Pedido '+n+' atualizado!');
+  var n=parseInt(document.getElementById('pnl').textContent);
+  if(isNaN(n)){alert('Nenhum pedido selecionado.');return;}
+  var ped=DB.ped.find(function(p){return p.num===n;});
+  if(!ped){alert('Pedido não encontrado no banco de dados para atualizar.');return;}
+
+  var cli=document.getElementById('pcl').textContent;
+  var tot=pI.reduce(function(s,i){return s+i.tot;},0);
+
+  ped.cli = cli.replace(/^\d+ — /,'');
+  ped.cliFull = cli;
+  ped.itens = pI.length;
+  ped.tot = tot;
+  ped.dataEntrega = _pedEntrega;
+  ped.itensData = pI.map(function(x){
+    return {cod:x.prod.cod, desc:x.prod.desc, qtd:x.qtd, vu:x.vu, tot:x.tot, ncm:x.prod.ncm, un:x.prod.un, cfop:x.cfop};
+  });
+
+  // Update lastPeds too
+  var lp = lastPeds.find(function(p){return p.num===n;});
+  if(lp){
+    lp.cli = ped.cli.substring(0,12).toUpperCase();
+    lp.total = tot;
+    lp.dataEntrega = _pedEntrega;
+  }
+
+  logH('Atualização','Pedido '+n+' atualizado com sucesso.');
+  salvarDB();
+  renderPedSide();
+  renderKPIs();
+  alert('Pedido '+n+' atualizado com sucesso!');
 }
 function excluirPedido(){
   var n=document.getElementById('pnl').textContent;if(n==='—'){alert('Nenhum pedido selecionado.');return;}
@@ -2385,10 +2449,10 @@ function renderRel(){
     var sb=p.status==='Confirmado'?'bok':p.status==='Cancelado'?'bcanc2':'bpend';
     return'<tr>'
       +'<td style="color:var(--acc);font-weight:700;cursor:pointer" onclick="carregaPed('+p.num+');showPg(&quot;pedido&quot;)">'+p.num+'</td>'
-      +'<td>'+p.data+'</td><td>'+p.hora+'</td><td>'+p.resp+'</td><td>'+p.cli+'</td>'
+      +'<td>'+escH(p.data)+'</td><td>'+escH(p.hora)+'</td><td>'+escH(p.resp)+'</td><td>'+escH(p.cli)+'</td>'
       +'<td style="text-align:center">'+(p.itens||'—')+'</td>'
       +'<td style="font-weight:600;color:var(--gn)">R$ '+((p.total||0).toFixed(2).replace('.',','))+'</td>'
-      +'<td><span class="badge '+sb+'">'+p.status+'</span></td>'
+      +'<td><span class="badge '+sb+'">'+escH(p.status)+'</span></td>'
       +'<td><button class="bedit" onclick="carregaPed('+p.num+');showPg(&quot;pedido&quot;)">Abrir</button></td>'
       +'</tr>';
   }).join('');
@@ -2403,7 +2467,7 @@ function renderPend(){
   var pends=lastPeds.concat(DB.ped).filter(function(p){return p.status==='Pendente';});
   var tbody=document.getElementById('body-pend');if(!tbody)return;
   tbody.innerHTML=pends.length?pends.map(function(p){
-    return'<tr><td style="color:var(--acc);font-weight:700">'+p.num+'</td><td>'+p.data+'</td><td>'+(p.cli||'—')+'</td><td style="color:var(--gn);font-weight:600">R$&nbsp;'+((p.total||p.tot||0).toFixed(2).replace('.',','))+'</td><td><span class="badge bpend">Pendente</span></td><td><button class="bedit" onclick="carregaPed('+p.num+');showPg(\'pedido\')">Abrir</button></td></tr>';
+    return'<tr><td style="color:var(--acc);font-weight:700">'+p.num+'</td><td>'+escH(p.data)+'</td><td>'+escH(p.cli||'—')+'</td><td style="color:var(--gn);font-weight:600">R$&nbsp;'+((p.total||p.tot||0).toFixed(2).replace('.',','))+'</td><td><span class="badge bpend">Pendente</span></td><td><button class="bedit" onclick="carregaPed('+p.num+');showPg(\'pedido\')">Abrir</button></td></tr>';
   }).join(''):'<tr><td colspan="6" style="text-align:center;color:var(--mt);padding:18px">🎉 Sem pendências!</td></tr>';
 }
 function renderFin(){
@@ -2511,7 +2575,7 @@ function toggleUserStatus(login){
 function renderHist(){
   var tbody=document.getElementById('body-hist');if(!tbody)return;
   tbody.innerHTML=DB.hist.length?DB.hist.map(function(h){
-    return'<tr><td>'+h.data+'</td><td>'+h.hora+'</td><td>'+h.user+'</td><td><strong>'+h.acao+'</strong></td><td style="color:var(--mt)">'+h.det+'</td></tr>';
+    return'<tr><td>'+escH(h.data)+'</td><td>'+escH(h.hora)+'</td><td>'+escH(h.user)+'</td><td><strong>'+escH(h.acao)+'</strong></td><td style="color:var(--mt)">'+escH(h.det)+'</td></tr>';
   }).join(''):'<tr><td colspan="5" style="text-align:center;color:var(--mt);padding:18px">Nenhuma atividade registrada.</td></tr>';
 }
 
@@ -2742,7 +2806,7 @@ function insertDiameter(){
   var el=document.getElementById('p-desc');
   if(!el)return;
   var pos=el.selectionStart!==undefined?el.selectionStart:el.value.length;
-  el.value=el.value.substring(0,pos)+'O'+el.value.substring(pos);
+  el.value=el.value.substring(0,pos)+'Ø'+el.value.substring(pos);
   el.setSelectionRange(pos+1,pos+1);
   el.focus();
 }
@@ -3148,9 +3212,9 @@ function renderBuscaResults(resPed, resCli, resProd, tab){
       var sb = p.status==='Confirmado'?'bok':p.status==='Cancelado'?'bcanc2':'bpend';
       html += '<tr>'
         + '<td style="color:var(--acc);font-weight:700;cursor:pointer" onclick="carregaPed('+p.num+');showPg(\\x27pedido\\x27)">'+p.num+'</td>'
-        + '<td>'+p.data+'</td><td>'+p.cli+'</td><td>'+p.resp+'</td>'
+        + '<td>'+escH(p.data)+'</td><td>'+escH(p.cli)+'</td><td>'+escH(p.resp)+'</td>'
         + '<td style="color:var(--gn);font-weight:600">R$ '+((p.total||p.tot||0).toFixed(2).replace('.',','))+'</td>'
-        + '<td><span class="badge '+sb+'">'+p.status+'</span></td>'
+        + '<td><span class="badge '+sb+'">'+escH(p.status)+'</span></td>'
         + '<td style="white-space:nowrap">'
         + '<button class="bedit" data-num="'+p.num+'" onclick="abrirPedBusca(this)">Abrir</button> '
         + '<button class="bedit" data-num="'+p.num+'" onclick="imprimirPedBusca(this)">Imprimir</button>'
@@ -3164,11 +3228,11 @@ function renderBuscaResults(resPed, resCli, resProd, tab){
     html += '<table class="tbl"><thead><tr><th>Cód.</th><th>Nome</th><th>CNPJ</th><th>Cidade/UF</th><th>Regime</th><th>Limite</th><th>Ação</th></tr></thead><tbody>';
     resCli.forEach(function(x){
       html += '<tr>'
-        + '<td style="color:var(--acc);font-weight:700">'+x.cod+'</td>'
-        + '<td>'+x.nome+'</td><td>'+x.cnpj+'</td>'
-        + '<td>'+x.cidade+'/'+x.estado+'</td>'
-        + '<td><span style="font-size:9px;background:var(--gnbg);color:var(--gn);padding:1px 6px;border-radius:8px;font-weight:600">'+(x.regime||'—')+'</span></td>'
-        + '<td>'+x.limite+'</td>'
+        + '<td style="color:var(--acc);font-weight:700">'+escH(x.cod)+'</td>'
+        + '<td>'+escH(x.nome)+'</td><td>'+escH(x.cnpj)+'</td>'
+        + '<td>'+escH(x.cidade)+'/'+escH(x.estado)+'</td>'
+        + '<td><span style="font-size:9px;background:var(--gnbg);color:var(--gn);padding:1px 6px;border-radius:8px;font-weight:600">'+escH(x.regime||'—')+'</span></td>'
+        + '<td>'+escH(x.limite)+'</td>'
         + '<td style="white-space:nowrap">'
         + '<td style="white-space:nowrap"><button class="bedit" data-cod="'+x.cod+'" onclick="editCliDaBusca(this)">Editar</button> <button class="bedit" data-cod="'+x.cod+'" onclick="selCliPedBusca(this)">Selec. Pedido</button></td>'
         + '<button class="bedit" onclick="selCliDaBusca('+x.cod+')">Selec. no Pedido</button>'
@@ -3182,12 +3246,12 @@ function renderBuscaResults(resPed, resCli, resProd, tab){
     html += '<table class="tbl"><thead><tr><th>Cód.</th><th>Cód.Cli</th><th>Descrição</th><th>NCM</th><th>Grupo</th><th>V.Vista</th><th>Estoque</th><th>Ação</th></tr></thead><tbody>';
     resProd.forEach(function(p){
       html += '<tr>'
-        + '<td style="color:var(--acc);font-weight:700">'+p.cod+'</td>'
-        + '<td>'+(p.codCli||'—')+'</td>'
-        + '<td title="'+p.desc+'">'+p.desc.substring(0,36)+(p.desc.length>36?'...':'')+'</td>'
-        + '<td>'+p.ncm+'</td><td>'+(p.grupo||'—')+'</td>'
-        + '<td style="color:var(--gn);font-weight:600">'+p.vista+'</td>'
-        + '<td>'+p.estq+'</td>'
+        + '<td style="color:var(--acc);font-weight:700">'+escH(p.cod)+'</td>'
+        + '<td>'+escH(p.codCli||'—')+'</td>'
+        + '<td title="'+escH(p.desc)+'">'+escH(p.desc).substring(0,36)+(p.desc.length>36?'...':'')+'</td>'
+        + '<td>'+escH(p.ncm)+'</td><td>'+escH(p.grupo||'—')+'</td>'
+        + '<td style="color:var(--gn);font-weight:600">'+escH(p.vista)+'</td>'
+        + '<td>'+escH(p.estq)+'</td>'
         + '<td><button class="bedit" data-cod="'+p.cod+'" onclick="editProdBusca(this)">Editar</button></td>'
         + '</tr>';
     });
@@ -3276,7 +3340,7 @@ function renderImpressao(num, tipo){
   var data    = ped ? (ped.data||'—') : '—';
   var hora    = ped ? (ped.hora||'—') : '—';
   var total   = ped ? (ped.total||ped.tot||0) : 0;
-  var itens   = pI; // itens atuais do pedido em tela
+  var itens   = ped ? (ped.itensData || []) : pI; // Use items from the order object
 
   // Endereço cliente
   var endCli  = '';
@@ -3308,18 +3372,18 @@ function renderImpressao(num, tipo){
 
     // Dados do pedido
     + '<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px;margin-bottom:10px;background:#f5f5f5;padding:8px;border-radius:6px">'
-    +   '<div><span style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.3px">Criado em</span><br><strong style="font-size:11px">'+(ped&&ped.criadoEm?ped.criadoEm:data+' '+hora)+'</strong><br><span style="font-size:8px;color:#aaa">Data e hora exatos</span></div>'
-    +   '<div><span style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.3px">Entrega prevista</span><br><strong style="font-size:13px;color:#059669">'+(ped&&ped.dataEntrega?ped.dataEntrega:'—')+'</strong></div>'
-    +   '<div><span style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.3px">Responsável</span><br><strong>'+resp+'</strong></div>'
-    +   '<div><span style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.3px">Pagamento</span><br><strong>'+(pgI?pgI.f+' '+pgI.p:'À Vista')+'</strong></div>'
+    +   '<div><span style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.3px">Criado em</span><br><strong style="font-size:11px">'+escH(ped&&ped.criadoEm?ped.criadoEm:data+' '+hora)+'</strong><br><span style="font-size:8px;color:#aaa">Data e hora exatos</span></div>'
+    +   '<div><span style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.3px">Entrega prevista</span><br><strong style="font-size:13px;color:#059669">'+escH(ped&&ped.dataEntrega?ped.dataEntrega:'—')+'</strong></div>'
+    +   '<div><span style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.3px">Responsável</span><br><strong>'+escH(resp)+'</strong></div>'
+    +   '<div><span style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.3px">Pagamento</span><br><strong>'+escH(pgI?pgI.f+' '+pgI.p:'À Vista')+'</strong></div>'
     + '</div>'
 
     // Cliente
     + '<div style="border:1px solid #ddd;border-radius:6px;padding:8px;margin-bottom:10px">'
     +   '<div style="font-size:9px;color:#888;text-transform:uppercase;letter-spacing:.3px;margin-bottom:4px">Cliente</div>'
-    +   '<div style="font-size:13px;font-weight:700">'+cliNome+'</div>'
-    +   (cliObj ? '<div style="font-size:10px;color:#555;margin-top:2px">CNPJ: '+cliObj.cnpj+' &nbsp;|&nbsp; Tel: '+cliObj.tel1+'</div>' : '')
-    +   (endCli ? '<div style="font-size:10px;color:#555;margin-top:2px">'+endCli.replace(/\n/g,' | ')+'</div>' : '')
+    +   '<div style="font-size:13px;font-weight:700">'+escH(cliNome)+'</div>'
+    +   (cliObj ? '<div style="font-size:10px;color:#555;margin-top:2px">CNPJ: '+escH(cliObj.cnpj)+' &nbsp;|&nbsp; Tel: '+escH(cliObj.tel1)+'</div>' : '')
+    +   (endCli ? '<div style="font-size:10px;color:#555;margin-top:2px">'+escH(endCli).replace(/\n/g,' | ')+'</div>' : '')
     + '</div>'
 
     // Tabela de itens
@@ -3342,13 +3406,13 @@ function renderImpressao(num, tipo){
         var bg = i%2===0 ? '#fff' : '#f9f9f9';
         HTML += '<tr style="background:'+bg+'">'
           + '<td style="padding:5px 8px;font-size:10px;text-align:center;color:#0D6EFD;font-weight:700">'+(i+1)+'</td>'
-          + '<td style="padding:5px 8px;font-size:10px;font-weight:600">'+item.prod.cod+'</td>'
-          + '<td style="padding:5px 8px;font-size:10px">'+item.prod.desc+'</td>'
-          + '<td style="padding:5px 8px;font-size:10px;text-align:center">'+item.prod.ncm+'</td>'
+          + '<td style="padding:5px 8px;font-size:10px;font-weight:600">'+escH(item.prod ? item.prod.cod : item.cod)+'</td>'
+          + '<td style="padding:5px 8px;font-size:10px">'+escH(item.prod ? item.prod.desc : item.desc)+'</td>'
+          + '<td style="padding:5px 8px;font-size:10px;text-align:center">'+escH(item.prod ? item.prod.ncm : item.ncm)+'</td>'
           + '<td style="padding:5px 8px;font-size:10px;text-align:center;font-weight:700">'+item.qtd+'</td>'
-          + '<td style="padding:5px 8px;font-size:10px;text-align:center">'+item.prod.un+'</td>'
-          + (comVal ? '<td style="padding:5px 8px;font-size:10px;text-align:right">R$ '+item.vu.toFixed(2).replace('.',',')+'</td>' : '')
-          + (comVal ? '<td style="padding:5px 8px;font-size:10px;text-align:right;font-weight:700">R$ '+item.tot.toFixed(2).replace('.',',')+'</td>' : '')
+          + '<td style="padding:5px 8px;font-size:10px;text-align:center">'+escH(item.prod ? item.prod.un : item.un)+'</td>'
+          + (comVal ? '<td style="padding:5px 8px;font-size:10px;text-align:right">R$ '+(item.vu || 0).toFixed(2).replace('.',',')+'</td>' : '')
+          + (comVal ? '<td style="padding:5px 8px;font-size:10px;text-align:right;font-weight:700">R$ '+(item.tot || 0).toFixed(2).replace('.',',')+'</td>' : '')
           + '</tr>';
       });
     }
@@ -3383,9 +3447,9 @@ function renderImpressao(num, tipo){
     }
     HTML = '<div style="max-width:400px;margin:0 auto;border:2px solid #000;padding:16px;font-family:Arial,sans-serif">'
       + '<div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#888;margin-bottom:6px;border-bottom:1px dashed #ccc;padding-bottom:4px">DESTINATÁRIO</div>'
-      + '<div style="font-size:14px;font-weight:700;margin-bottom:4px">'+cliNome+'</div>'
-      + '<div style="font-size:11px">'+( end1||'Endereço não cadastrado' )+'</div>'
-      + '<div style="font-size:11px">'+( end2||'' )+'</div>'
+      + '<div style="font-size:14px;font-weight:700;margin-bottom:4px">'+escH(cliNome)+'</div>'
+      + '<div style="font-size:11px">'+( escH(end1)||'Endereço não cadastrado' )+'</div>'
+      + '<div style="font-size:11px">'+( escH(end2)||'' )+'</div>'
       + '<div style="margin:10px 0;border-top:1px solid #000;border-bottom:1px solid #000;padding:6px 0;text-align:center;font-size:10px;font-weight:700">PEDIDO Nº '+num+'</div>'
       + '<div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#888;margin-bottom:6px">REMETENTE</div>'
       + '<div style="font-size:12px;font-weight:700">DYNATEC MATERIAIS ELÉTRICOS LTDA</div>'
@@ -3397,17 +3461,17 @@ function renderImpressao(num, tipo){
       + '<div style="text-align:center;font-size:14px;font-weight:700;margin-bottom:12px;border-bottom:2px solid #000;padding-bottom:8px">DECLARAÇÃO DE CONTEÚDO</div>'
       + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'
       +   '<div><strong>Remetente:</strong> DYNATEC MATERIAIS ELÉTRICOS LTDA<br>CNPJ: 08.714.980/0001-04 — Guarulhos/SP</div>'
-      +   '<div><strong>Destinatário:</strong> '+cliNome+'<br>'+(endCli?endCli.replace(/\n/g,'<br>'):'Endereço não cadastrado')+'</div>'
+      +   '<div><strong>Destinatário:</strong> '+escH(cliNome)+'<br>'+(endCli?escH(endCli).replace(/\n/g,'<br>'):'Endereço não cadastrado')+'</div>'
       + '</div>'
-      + '<div style="margin-bottom:8px"><strong>Pedido Nº:</strong> '+num+' &nbsp;|&nbsp; <strong>Data:</strong> '+data+'</div>'
+      + '<div style="margin-bottom:8px"><strong>Pedido Nº:</strong> '+num+' &nbsp;|&nbsp; <strong>Data:</strong> '+escH(data)+'</div>'
       + '<table style="width:100%;border-collapse:collapse;margin-bottom:12px">'
       + '<thead><tr style="background:#f0f0f0"><th style="border:1px solid #ccc;padding:5px;text-align:left">Item</th><th style="border:1px solid #ccc;padding:5px">Descrição</th><th style="border:1px solid #ccc;padding:5px">Qtde</th><th style="border:1px solid #ccc;padding:5px">Un.</th></tr></thead><tbody>';
     if(itens.length){
       itens.forEach(function(item,i){
         HTML += '<tr><td style="border:1px solid #ccc;padding:5px;text-align:center">'+(i+1)+'</td>'
-          + '<td style="border:1px solid #ccc;padding:5px">'+item.prod.desc+'</td>'
+          + '<td style="border:1px solid #ccc;padding:5px">'+escH(item.prod ? item.prod.desc : item.desc)+'</td>'
           + '<td style="border:1px solid #ccc;padding:5px;text-align:center">'+item.qtd+'</td>'
-          + '<td style="border:1px solid #ccc;padding:5px;text-align:center">'+item.prod.un+'</td>'
+          + '<td style="border:1px solid #ccc;padding:5px;text-align:center">'+escH(item.prod ? item.prod.un : item.un)+'</td>'
           + '</tr>';
       });
     } else {
@@ -3423,14 +3487,14 @@ function renderImpressao(num, tipo){
   } else if(tipo==='com'){
     HTML = '<div style="max-width:400px;margin:0 auto;font-family:Arial,sans-serif;font-size:11px">'
       + '<div style="text-align:center;font-size:15px;font-weight:700;margin-bottom:8px">COMANDA</div>'
-      + '<div style="margin-bottom:6px"><strong>Pedido Nº '+num+'</strong> &nbsp;|&nbsp; '+data+' '+hora+'</div>'
-      + '<div style="margin-bottom:8px">Cliente: <strong>'+cliNome+'</strong></div>'
+      + '<div style="margin-bottom:6px"><strong>Pedido Nº '+num+'</strong> &nbsp;|&nbsp; '+escH(data)+' '+escH(hora)+'</div>'
+      + '<div style="margin-bottom:8px">Cliente: <strong>'+escH(cliNome)+'</strong></div>'
       + '<div style="border-top:1px dashed #000;border-bottom:1px dashed #000;padding:6px 0;margin-bottom:8px">';
     if(itens.length){
       itens.forEach(function(item,i){
         HTML += '<div style="display:flex;justify-content:space-between;margin-bottom:3px">'
-          + '<span>'+(i+1)+'. '+item.prod.desc.substring(0,40)+'</span>'
-          + '<span style="font-weight:700">'+item.qtd+' '+item.prod.un+'</span>'
+          + '<span>'+(i+1)+'. '+escH(item.prod ? item.prod.desc : item.desc).substring(0,40)+'</span>'
+          + '<span style="font-weight:700">'+item.qtd+' '+escH(item.prod ? item.prod.un : item.un)+'</span>'
           + '</div>';
       });
     } else {
@@ -3878,34 +3942,6 @@ function buscarCnpj(){
             cnae_fiscal_descricao:  (est.atividade_principal && est.atividade_principal.descricao) || ''
           }, 'CNPJ.ws');
         });
-    },
-
-    // ── 3. BrasilAPI via proxy CORS alternativo ──
-    function(){
-      return fetch('https://cors.sh/https://brasilapi.com.br/api/cnpj/v1/'+cnpj, {
-          headers:{'x-cors-api-key':'temp_'+(Math.random().toString(36).slice(2))}
-        })
-        .then(function(r){ if(!r.ok) throw new Error('status '+r.status); return r.json(); })
-        .then(function(d){ _preencherCnpj(d,'BrasilAPI (proxy)'); });
-    },
-
-    // ── 4. allorigins proxy (envolve qualquer URL) ──
-    function(){
-      var url = encodeURIComponent('https://brasilapi.com.br/api/cnpj/v1/'+cnpj);
-      return fetch('https://api.allorigins.win/get?url='+url)
-        .then(function(r){ return r.json(); })
-        .then(function(o){
-          var d = JSON.parse(o.contents);
-          if(d && d.razao_social) _preencherCnpj(d,'BrasilAPI (allorigins)');
-          else throw new Error('vazio');
-        });
-    },
-
-    // ── 5. thingproxy ──
-    function(){
-      return fetch('https://thingproxy.freeboard.io/fetch/https://brasilapi.com.br/api/cnpj/v1/'+cnpj)
-        .then(function(r){ if(!r.ok) throw new Error('status '+r.status); return r.json(); })
-        .then(function(d){ _preencherCnpj(d,'BrasilAPI (thingproxy)'); });
     }
 
   ];
@@ -4012,18 +4048,6 @@ function _buscarCep(cepId, pre){
         });
     },
 
-    // ── 5. ViaCEP via allorigins (proxy CORS) ──
-    function(){
-      var url = encodeURIComponent('https://viacep.com.br/ws/'+cep+'/json/');
-      return fetch('https://api.allorigins.win/get?url='+url)
-        .then(function(r){ return r.json(); })
-        .then(function(o){
-          var d = JSON.parse(o.contents);
-          if(!d || d.erro) throw new Error('not_found');
-          _preencherEndereco(pre, d.logradouro||'', d.bairro||'', d.localidade||'', d.uf||'', d.ibge||'', cep);
-          if(msg) msg.innerHTML='<div class="imsg">✅ Endereço encontrado!</div>';
-        });
-    }
 
   ];
 
@@ -4285,25 +4309,6 @@ function setAccent(color){
   document.getElementById('themeMenu').classList.remove('op');
 }
 
-function initTheme(){
-  var savedMode   = localStorage.getItem('dynatec_mode')   || 'light';
-  var savedAccent = localStorage.getItem('dynatec_accent') || 'blue';
-  // Aplicar modo
-  document.body.classList.remove('mode-light','mode-dark');
-  document.body.classList.add('mode-'+savedMode);
-  // Aplicar accent
-  document.body.setAttribute('data-accent', savedAccent);
-  // Sincronizar toggle visual
-  var btn = document.getElementById('theme-toggle-btn');
-  if(btn && savedMode==='dark') btn.classList.add('dark');
-  // Fechar menu ao clicar fora
-  document.addEventListener('click', function(e){
-    if(!e.target.closest('.theme-wrap')){
-      var m = document.getElementById('theme-menu');
-      if(m) m.classList.remove('op');
-    }
-  });
-}
 
 </script>
 
